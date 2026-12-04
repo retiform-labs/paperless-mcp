@@ -28,6 +28,25 @@ import { test } from "node:test";
 //
 // Both are cheap to assert and neither had a witness. That is the whole reason
 // this file exists.
+//
+//  3. The `.dxt` did not START. Found after 1 and 2 were already committed, by
+//     unzipping the bundle and running it: `Cannot find module
+//     .../node_modules/debug/src/index.js`. `.dxtignore` listed a bare `src`,
+//     which is not a path — it is a NAME, and the matcher treats it as any path
+//     component, so it stripped `node_modules/debug/src` along with the repo's
+//     own sources. debug ships its entire implementation in `src/`, so the
+//     server died on import, before answering `initialize`.
+//
+//     This WAS NOT NEW. The published 2.4.1 bundle has the identical damage and
+//     is dead on arrival in exactly the same way; verified by installing it from
+//     the registry and running it. Nothing caught it because:
+//       * the repo's own tests import from `src/`, which is present in a checkout;
+//       * the npm tarball ships `build/` and a working `node_modules` comes from
+//         an install, so a `require`-based consumer never sees the bundle;
+//       * `dxt pack` reports success and a plausible size either way.
+//     The three tests below pin the general property, not just `src`: every
+//     pattern that is meant to match only at the repository root must be
+//     anchored, because an unanchored name silently reaches into node_modules.
 
 const root = join(__dirname, "..");
 const pkgSource = readFileSync(join(root, "package.json"), "utf8");
@@ -166,4 +185,68 @@ test("a transitive dependency version flip is visible in the lockfile, not just 
         "comment."
     );
   }
+});
+
+// --- the bundle that does not start -----------------------------------------
+// A `.dxt` is a zip of the FILESYSTEM, packed by a tool that reports success
+// regardless of whether the result can run. So the ignore list itself is an
+// artifact and gets asserted like one.
+
+test("every .dxtignore pattern that targets the repo root is anchored", () => {
+  // A pattern with no `/` anywhere is a NAME, and the matcher applies it at
+  // every depth. `src` therefore removed `node_modules/debug/src` — the one
+  // directory that holds debug's implementation — and the bundle could not
+  // import it. `readFileSync` of a real package is the only place this shows.
+  //
+  // Glob patterns (`*.tgz`, `*.test.js`) are deliberately unanchored: they are
+  // meant to match at any depth, and a packed tarball can appear nested.
+  const bare = patterns(dxtignore).filter(
+    (p) => !p.includes("/") && !p.includes("*") && !p.includes("?"),
+  );
+  assert.deepEqual(
+    bare,
+    [],
+    `these .dxtignore patterns are unanchored names and will match inside ` +
+      `node_modules: ${bare.join(", ")}. Prefix with "/" if repository-root ` +
+      `only, or make it an explicit node_modules path if it is a package.`,
+  );
+});
+
+test("no .dxtignore rule excludes a runtime package's own source directory", () => {
+  // The specific shape that broke 2.4.1 and 2.4.2: a rule whose text would
+  // match a path *inside* a dependency. Asserting the general property above
+  // is the real fix; this pins the consequence so the failure mode has a name.
+  const offenders = patterns(dxtignore).filter(
+    (p) =>
+      // a bare directory name, or a leading-slash-stripped form, that collides
+      // with a directory npm packages are known to ship code in
+      /^(\/?)(src|dist|lib|esm|cjs)$/.test(p) && !p.startsWith("/"),
+  );
+  assert.deepEqual(
+    offenders,
+    [],
+    `these patterns would strip a dependency's own source directory: ${offenders.join(", ")}`,
+  );
+});
+
+test(".dxtignore does not exclude a package that the runtime requires", () => {
+  // The other direction of the same defect, measured separately: excluding a
+  // build-tool package by NAME is only safe if nothing at runtime imports it.
+  // `debug` is required transitively by the MCP SDK's transport, so it must
+  // never appear here. This is a narrow, explicit list rather than a
+  // general rule because the general question ("is anything importing this?")
+  // needs a resolver, and a resolver in a unit test would be a second
+  // implementation of npm.
+  const runtimeCritical = ["debug", "ms", "cross-spawn", "zod", "express"];
+  const excluded = new Set(
+    patterns(dxtignore)
+      .filter((p) => p.startsWith("node_modules/"))
+      .map((p) => p.slice("node_modules/".length)),
+  );
+  const wronglyExcluded = runtimeCritical.filter((n) => excluded.has(n));
+  assert.deepEqual(
+    wronglyExcluded,
+    [],
+    `runtime dependency excluded from the bundle: ${wronglyExcluded.join(", ")}`,
+  );
 });

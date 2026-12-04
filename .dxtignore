@@ -19,26 +19,34 @@ node_modules/@changesets
 node_modules/prettier
 
 # ---- sources: the bundle runs `build/`, it never compiles ----
-src
-e2e
-eval
-scripts
-tsconfig*.json
+# ANCHORED. A bare `src` here matches ANY path component named src, including
+# `node_modules/debug/src` -- which is how the published DXT bundle came to be
+# dead on arrival: debug ships its code in src/, the whole directory was
+# stripped, and node crashed with `Cannot find module .../node_modules/debug/src/
+# index.js` before answering `initialize`. Verified against 2.4.1 on the
+# registry, so this was broken BEFORE 2.4.2 and nothing caught it, because the
+# package's own tests import from source and the npm tarball ships build/.
+# Every root-level pattern below is anchored for the same reason.
+/src
+/e2e
+/eval
+/scripts
+/tsconfig*.json
 *.tsbuildinfo
 
 # ---- repository furniture ----
-.changeset
-.github
-.serena
-.vscode
-test
-docs
+/.changeset
+/.github
+/.serena
+/.vscode
+/test
+/docs
 
 # ---- tests and their compiled output (npm tarball excludes these separately;
 #      the bundle inherited 58 of them into the .dxt as well) ----
 *.test.js
 *.test.d.ts
-__mocks__
+/__mocks__
 
 # ---- packed artifacts: the nesting trap ------------------------------------
 # A tarball left in the working tree by an earlier `npm pack` gets swept into
@@ -48,3 +56,24 @@ __mocks__
 # claims to supersede it. `*.dxt` is here for the same reason one level up.
 *.tgz
 *.dxt
+
+# ---- hoisted transitive devDependencies ------------------------------------
+# Excluding `node_modules/@anthropic-ai/dxt` removes the TOOL but not its
+# transitive dependencies, because npm hoists those to the top of node_modules.
+# Ten of them were riding into every bundle: node-forge (a high advisory,
+# GHSA-5mfx chain), fs-extra, js-yaml, argparse, chardet, ignore, jsonfile,
+# universalify, undici-types and @changesets/types.
+#
+# None of them is imported by `build/` -- measured with grep across every
+# compiled file, zero hits each -- and none appears in `npm ls --omit=dev`. They
+# exist to BUILD the package; the bundle only RUNS it.
+node_modules/node-forge
+node_modules/fs-extra
+node_modules/js-yaml
+node_modules/argparse
+node_modules/chardet
+node_modules/ignore
+node_modules/jsonfile
+node_modules/universalify
+node_modules/undici-types
+node_modules/@changesets/types

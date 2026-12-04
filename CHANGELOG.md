@@ -2,7 +2,7 @@
 
 ## 2.4.2
 
-### Three release-artifact defects found by the pre-publish gauntlet
+### Four release-artifact defects found by the pre-publish gauntlet
 
 - **A stale packed tarball was being embedded inside the `.dxt`, inside the next
   tarball.** `prepack` runs `dxt pack`, which sweeps the *working tree*, so a
@@ -24,6 +24,23 @@
   pinned to `^7.1.2` by an override.** Two Windows injection advisories,
   `GHSA-ghv9-86vm-4v8m` and `GHSA-m6qr-m48x-3xhh`, both fixed within the same
   major. `npm audit --omit=dev` goes from 1 critical to 0.
+
+- **The `.dxt` did not start, and 2.4.1's does not either.** `.dxtignore` listed a
+  bare `src`, which is not a path -- the matcher applies a name at *every* depth,
+  so it stripped `node_modules/debug/src` along with the repository's own sources.
+  debug ships its whole implementation in `src/`, so the server threw
+  `Cannot find module .../node_modules/debug/src/index.js` while resolving imports,
+  before answering `initialize`. Found by unzipping the bundle and running it;
+  then confirmed against **2.4.1 on the registry**, whose bundle fails identically.
+  So the published DXT has been dead on arrival for at least one release, and no
+  test saw it: the repo's tests import from `src/` (present in a checkout), the npm
+  tarball ships `build/`, and `dxt pack` exits 0 with a plausible size either way.
+  Every repository-root pattern is now anchored. A second, narrower cleanup drops
+  ten hoisted transitive devDependencies that were riding into the bundle --
+  `node-forge@1.4.3` (a high advisory, shipped in 2.4.1), `fs-extra`, `js-yaml`,
+  `argparse`, `chardet`, `ignore`, `jsonfile`, `universalify`, `undici-types`,
+  `@changesets/types` -- none of which `build/` imports. The shipped bundle now
+  answers `initialize` and `tools/list` with 45 tools.
 
 ### Patch Changes
 

@@ -1,5 +1,11 @@
 # @retiform/paperless-mcp
 
+## [Unreleased]
+
+### Changed
+- `homepage` now points at https://retiform.dev instead of the GitHub repository, so the npm page links to our own site. The registry only reflects the field at the next publish.
+- The licence notice now names Retiform Labs LLC as the holder, with Baruch Odem original ISC line preserved verbatim above it and both authors credited.
+
 ## 2.4.2
 
 ### Four release-artifact defects found by the pre-publish gauntlet

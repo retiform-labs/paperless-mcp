@@ -41,7 +41,7 @@
     "type": "git",
     "url": "git+https://github.com/retiform-labs/paperless-mcp.git"
   },
-  "homepage": "https://github.com/retiform-labs/paperless-mcp",
+  "homepage": "https://retiform.dev",
   "files": [
     "build",
     "README.md",

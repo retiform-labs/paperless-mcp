@@ -1,6 +1,6 @@
 # @retiform/paperless-mcp
 
-## [Unreleased]
+## [2.4.3] - 2026-12-05
 
 ### Changed
 - `homepage` now points at https://retiform.dev instead of the GitHub repository, so the npm page links to our own site. The registry only reflects the field at the next publish.

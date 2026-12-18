@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#
+# pre-commit: sweep the STAGED set for committed credentials before they are written.
+#
+# Runs scripts/opsec-cred-scan.py --staged. The credential-pattern arm is the one
+# that catches a token; this repo's own private-marker gate (if it has one) is
+# invoked separately by its own release/publish path and is not duplicated here.
+#
+# Contract (git help githooks): pre-commit takes NO parameters, and it cannot see
+# the pending commit message — that surface belongs to commit-msg.
+#
+# Enable in a clone with:  git config core.hooksPath .githooks
+# Bypass deliberately with: git commit --no-verify  (use sparingly, say why).
+
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+SCAN="$ROOT/scripts/opsec-cred-scan.py"
+if [ ! -f "$SCAN" ]; then
+    echo "opsec gate: WARNING — scripts/opsec-cred-scan.py is missing; the credential arm did NOT run." >&2
+    exit 0
+fi
+
+if ! python3 "$SCAN" --staged --quiet; then
+    echo ""
+    echo "opsec gate: commit BLOCKED — credential pattern in the staged set above."
+    echo "  Use an env var, a mode-600 file, or a gitignored path instead of a literal."
+    echo "  Deliberate bypass: git commit --no-verify"
+    exit 1
+fi
+exit 0

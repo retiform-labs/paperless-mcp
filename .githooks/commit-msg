@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#
+# commit-msg: sweep the PROPOSED COMMIT MESSAGE for committed credentials.
+# A clean tree proves nothing about the message — the two surfaces are separate.
+# Contract: git passes ONE parameter, the path of the file holding the message.
+#
+# Bypass deliberately with: git commit --no-verify
+
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+SCAN="$ROOT/scripts/opsec-cred-scan.py"
+MSG_FILE="${1:-}"
+if [ -f "$SCAN" ] && [ -n "$MSG_FILE" ] && [ -f "$MSG_FILE" ]; then
+    if ! python3 "$SCAN" --message-file "$MSG_FILE" --quiet; then
+        echo ""
+        echo "opsec gate: commit BLOCKED — credential pattern in the commit message above."
+        echo "  Deliberate bypass: git commit --no-verify"
+        exit 1
+    fi
+fi
+exit 0

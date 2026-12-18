@@ -1,0 +1,27 @@
+name: opsec gate
+
+# The CI backstop for the author-side .githooks: a commit made with --no-verify, or
+# from a clone that never ran `git config core.hooksPath .githooks`, still lands
+# here. Runs the credential-pattern arm over the tracked tree plus the scanner's
+# own self-test, so a gate that can no longer fail goes red rather than silent.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  credential-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Credential-pattern scan
+        run: python3 scripts/opsec-cred-scan.py
+      - name: Scanner self-test (the gate must be able to fail)
+        run: python3 scripts/opsec-cred-scan.py --self-test
